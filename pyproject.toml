@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "dlog"
+version = "0.1.0"
+description = "Single-node disk message broker with explicit delivery windows, contiguous ack intervals, and log reclamation"
+requires-python = ">=3.9"
+
+[project.scripts]
+dlog-broker = "dlog.cli:broker_main"
+dlog-consumer = "dlog.cli:consumer_main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
