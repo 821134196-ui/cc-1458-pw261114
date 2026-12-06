@@ -168,8 +168,8 @@ def _one_policy(run_dir: str, label: str, pol: dict, cfg: dict, payloads) -> dic
     if fast2.poll() is None:
         fast2.terminate()
         fast2.wait(timeout=10)
-    state = broker.state()
     reclaim = broker.reclaim()
+    state = broker.state()      # after reclaim: watermark is current
     broker.stop()
 
     acks = {n: [e for e in read_events(events[n]) if e.get("event") == "ack"]
@@ -205,7 +205,7 @@ def _one_policy(run_dir: str, label: str, pol: dict, cfg: dict, payloads) -> dic
                             for n in state["consumers"]},
         "state_writes": state["state_writes"],
         "state_write_bytes": state["state_write_bytes"],
-        "reclaim_base": state["reclaim_base"],
+        "reclaim_base": reclaim["reclaim_base"],
         "span_hazard_gids": reclaim["span_hazard_gids"],
         "reclaimed": reclaim,
         "log": state["log"],

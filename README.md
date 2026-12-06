@@ -126,27 +126,33 @@ ack counts):
 | sparse | 17 / 15 | 11.3 | 12 | 125 |
 
 The slow consumer reaches `committed` 144 while the fast one reaches 800 in
-every policy.  The per-consumer windows keep the fast consumer flowing; the
-slow one only holds back *reclamation* (watermark 0 in all runs) because the
-safety rule takes the minimum over consumers.  That is the intended
-consequence of sharing one ack chain: correctness is free, retention is the
-price.
+every policy. The per-consumer windows keep the fast consumer flowing; the slow
+one only holds back *reclamation* — the watermark stops at 102 (the slow
+consumer's fully-acked, fully-delivered prefix) instead of following the fast
+consumer up to 800. That is the intended consequence of sharing one ack chain:
+correctness is free, retention is the price. The sparse run stops at watermark
+1: its `committed` is 3 because gid 3 is a hole, and only segment `[0,1)` (the
+one oversized first record) could be dropped. Same rule, sharper consequence —
+and 125 span-hazard gids is what an interval-blind policy would have freed.
 
-**Restart** (SIGKILL with both windows open; 4 KiB torn tail appended; recover):
+**Restart** (SIGKILL with both windows open; 4 KiB torn tail appended; recover).
+The exact pre-crash figures depend on when the settle timer fires, so these
+are from one run; what is asserted is the set equality, not the numbers:
 
 ```
 head before / after     800 / 800          nothing lost, nothing invented
 torn tail               truncated to pre-crash size
-fast  committed 232     replay [232,240)    8 gids    expected  8   exact
-slow  committed 0       replay 49 gids      49        expected 49   exact
-                        [[0,6) [7,8) [11,12) ... [143,152)]
-drain (reconnect slow)  replayed 49, acked 697, committed == next_deliver == 800
+fast  committed 240     replay [240,248)    8 gids    expected  8   exact
+slow  committed 0       replay 51 gids      51        expected 51   exact
+                        [[0,6) [7,8) [11,12) ... [151,160)]
+drain (reconnect slow)  replayed 51, acked 691, committed == next_deliver == 800
 ```
 
-The slow consumer's replay is 49 separate ranges, not one span.  A span-based
-replay (committed .. highest seen) would have re-sent 152 gids, and a span-based
-reclaim would have destroyed the holes.  Both are pinned at the unit level in
-`tests/test_broker.py::SparseAckTest::test_acked_span_does_not_release_hole`.
+The slow consumer's replay is a list of separate ranges, not one span. A
+span-based replay (committed .. highest seen) would have re-sent 160 gids, and
+a span-based reclaim would have destroyed the holes.  Both are pinned at the
+unit level in `tests/test_broker.py::SparseAckTest::
+test_acked_span_does_not_release_hole`.
 
 ## Reproducibility
 

@@ -71,8 +71,8 @@ def run_matched(root: str, cfg: dict) -> dict:
                 timeout=cfg["timeout"])
             if summaries[name] is None and proc.poll() is None:
                 proc.terminate()
-        state = broker.state()
         reclaim = broker.reclaim()
+        state = broker.state()      # after reclaim: watermark is current
         broker.stop()
         acks = {n: [e for e in read_events(events[n]) if e.get("event") == "ack"]
                 for n in events}
@@ -98,7 +98,7 @@ def run_matched(root: str, cfg: dict) -> dict:
                 "fast": round(writes.get("ack", 0) / max(total_acked["fast"], 1) * 100, 2),
                 "slow": round(writes.get("ack", 0) / max(total_acked["slow"], 1) * 100, 2),
             },
-            "reclaim_base": state["reclaim_base"],
+            "reclaim_base": reclaim["reclaim_base"],
             "span_hazard_gids": reclaim["span_hazard_gids"],
             "freed_bytes": reclaim["freed_bytes"],
             "log": state["log"],
